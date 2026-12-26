@@ -29,6 +29,8 @@ import {
   Person,
   Play,
   TrashBin,
+  Volume,
+  VolumeXmark,
   Xmark,
 } from "@gravity-ui/icons";
 import GameBoard from "@/components/game-board";
@@ -50,6 +52,7 @@ import type {
 } from "@/lib/game";
 import { otherSlot, winningCells } from "@/lib/game";
 import { getStoredName, setStoredName } from "@/lib/player";
+import { isSoundEnabled, setSoundEnabled, sounds } from "@/lib/sound";
 import { createClient } from "@/lib/supabase/client";
 
 type Phase = "loading" | "member" | "joinable" | "unavailable";
@@ -93,6 +96,11 @@ export default function MatchRoom({ code }: { code: string }) {
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leavePending, setLeavePending] = useState(false);
   const [presence, setPresence] = useState<Record<string, PresenceEntry[]>>({});
+  const [soundOn, setSoundOn] = useState(true);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setSoundOn(isSoundEnabled()));
+    return () => cancelAnimationFrame(id);
+  }, []);
   const channelRef = useRef<ReturnType<
     ReturnType<typeof createClient>["channel"]
   > | null>(null);
@@ -221,6 +229,35 @@ export default function MatchRoom({ code }: { code: string }) {
     return Object.keys(presence).some((k) => k !== myId);
   }, [presence, you?.player_id]);
 
+  // Gameplay sounds: opponent moves, turn handoff, and match results.
+  const soundRef = useRef<{
+    count: number;
+    status: string;
+    winner: string | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!match || !you) return;
+    const prev = soundRef.current;
+    soundRef.current = {
+      count: match.move_count,
+      status: match.status,
+      winner: match.winner,
+    };
+    if (!prev) return;
+    if (match.move_count > prev.count && match.status === "active") {
+      const mover = match.current_turn === "X" ? "O" : "X";
+      if (mover !== you.slot) {
+        sounds.opponentMove();
+        if (match.current_turn === you.slot) sounds.yourTurn();
+      }
+    }
+    if (prev.status !== "completed" && match.status === "completed") {
+      if (match.winner === "draw") sounds.draw();
+      else if (match.winner === you.slot) sounds.win();
+      else sounds.lose();
+    }
+  }, [match, you]);
+
   async function handleCellClick(cell: number) {
     if (!match || !you || pendingMove !== null) return;
     if (match.status !== "active" || match.current_turn !== you.slot) return;
@@ -229,6 +266,7 @@ export default function MatchRoom({ code }: { code: string }) {
     try {
       const res = await makeMove(normalizedCode, cell);
       if (res.ok && res.match) {
+        sounds.move();
         setState((prev) =>
           prev ? { ...prev, match: res.match as MatchSnapshot } : prev,
         );
@@ -268,6 +306,7 @@ export default function MatchRoom({ code }: { code: string }) {
         return;
       }
       setStoredName(name);
+      sounds.join();
       await refresh();
     } finally {
       setJoinPending(false);
@@ -287,9 +326,23 @@ export default function MatchRoom({ code }: { code: string }) {
     }
   }
 
-  function copyCode() {
+  function copyLink() {
     void navigator.clipboard.writeText(matchUrl(normalizedCode));
     toast.success("Match link copied to clipboard");
+  }
+
+  function copyCode() {
+    void navigator.clipboard.writeText(normalizedCode);
+    toast.success("Match code copied to clipboard");
+  }
+
+  function toggleSound() {
+    setSoundOn((prev) => {
+      const next = !prev;
+      setSoundEnabled(next);
+      return next;
+    });
+    sounds.click();
   }
 
   // ---- Render ------------------------------------------------------------
@@ -385,10 +438,22 @@ export default function MatchRoom({ code }: { code: string }) {
             </Chip>
           ) : null}
           <Tooltip delay={0}>
-            <Button isIconOnly aria-label="Copy match link" onPress={copyCode} variant="tertiary" size="sm">
+            <Button isIconOnly aria-label="Copy match link" onPress={copyLink} variant="tertiary" size="sm">
               <Copy />
             </Button>
             <Tooltip.Content>Copy match link</Tooltip.Content>
+          </Tooltip>
+          <Tooltip delay={0}>
+            <Button
+              isIconOnly
+              aria-label={soundOn ? "Mute sounds" : "Unmute sounds"}
+              onPress={toggleSound}
+              variant="tertiary"
+              size="sm"
+            >
+              {soundOn ? <Volume /> : <VolumeXmark />}
+            </Button>
+            <Tooltip.Content>{soundOn ? "Mute sounds" : "Unmute sounds"}</Tooltip.Content>
           </Tooltip>
         </div>
         <Button
@@ -641,7 +706,7 @@ function LobbyPanel({
           type="button"
           onClick={onCopy}
           className="group relative flex items-center gap-4 rounded-3xl border border-accent/40 bg-background/70 px-8 py-5 font-mono text-4xl font-black tracking-[0.3em] text-accent shadow-[0_0_40px_-10px_var(--accent)] transition-all hover:border-accent hover:shadow-[0_0_50px_-8px_var(--accent)]"
-          aria-label="Copy match link"
+          aria-label="Copy match code"
         >
           {code}
           <Copy className="size-6 text-muted transition-colors group-hover:text-accent" />
