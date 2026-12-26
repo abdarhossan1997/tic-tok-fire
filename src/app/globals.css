@@ -1,2 +1,58 @@
 @import "tailwindcss";
 @import "@heroui/styles";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Clean dark theme: deep neutral background, single violet accent. */
+.dark {
+  --accent: oklch(0.68 0.16 295);
+  --accent-foreground: var(--snow);
+  --x-color: var(--accent);
+  --o-color: oklch(0.72 0.14 60);
+  --background: oklch(0.16 0.01 285);
+  --background-secondary: oklch(0.19 0.012 285);
+  --background-tertiary: oklch(0.22 0.014 285);
+  --surface: oklch(0.2 0.014 285);
+  --surface-secondary: oklch(0.235 0.016 285);
+  --surface-tertiary: oklch(0.27 0.018 285);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background:
+    radial-gradient(900px 500px at 50% -10%, oklch(0.3 0.05 295 / 0.35), transparent 65%),
+    var(--background);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.glass {
+  background: color-mix(in oklab, var(--surface) 70%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.text-gradient {
+  background: linear-gradient(100deg, var(--x-color), var(--o-color));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+
+.waiting-dot {
+  animation: pulse-dot 1.4s ease-in-out infinite;
+}
+.waiting-dot:nth-child(2) { animation-delay: 0.2s; }
+.waiting-dot:nth-child(3) { animation-delay: 0.4s; }

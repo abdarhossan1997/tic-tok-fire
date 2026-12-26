@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Toast } from "@heroui/react";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,17 +14,21 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Raiyan Project",
-  description: "Next.js + HeroUI + Supabase starter",
+  title: "Neon Noughts — Real-Time Multiplayer Tic-Tac-Toe",
+  description:
+    "Play tic-tac-toe online with a friend. No sign-up required — create a match, share the code, and play.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <Toast.Provider placement="bottom" />
+      </body>
     </html>
   );
 }
